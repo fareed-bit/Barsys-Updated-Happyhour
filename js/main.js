@@ -771,7 +771,9 @@
             opt.classList.remove('disabled');
           }
         });
-        formData.mixlists = selectedMixlists.slice();
+        /* Keep "Let the team recommend" — it was being reset to [] here, blocking step 4. */
+        var skipOn = wizard.querySelector('.wizard__mixlist-option--skip.selected');
+        formData.mixlists = (skipOn && selectedMixlists.length === 0) ? ['Skip'] : selectedMixlists.slice();
       }
 
       wizard.querySelectorAll('.wizard__mixlist-option').forEach(function(opt) {
