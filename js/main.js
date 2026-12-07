@@ -1243,29 +1243,6 @@
             referrer: document.referrer || ''
           };
 
-          var endpoint = 'https://script.google.com/macros/s/AKfycbx6sDtD4jJWw_uB4jOklbZuQHqqNGeT_713qSn_7phF_BUGRPZiyJWhmRlXVffxGQBbvw/exec';
-          fetch(endpoint, {
-            method: 'POST',
-            headers: { 'Content-Type': "text/plain;charset=utf-8" },
-            body: JSON.stringify(sheetsPayload)
-          }).catch(function() {});
-
-          /* Analytics: primary conversion event — used by Google Ads, Meta, LinkedIn */
-          window.dataLayer = window.dataLayer || [];
-          window.dataLayer.push({
-            event: 'form_submit_lead',
-            event_type: formData.eventType,
-            guest_count: formData.guestCount,
-            experience_tier: formData.experienceTier,
-            estimated_total: pricing.grandTotal.toFixed(2),
-            currency: 'USD',
-            value: pricing.grandTotal,
-            company: formData.company,
-            frequency: formData.frequency
-          });
-
-          showStep('success');
-
           var subject = encodeURIComponent('Barsys Event — Availability Request');
           var lines = [];
           lines.push('Hi Barsys team,');
@@ -1298,14 +1275,32 @@
           lines.push('');
           lines.push('Looking forward to hearing from you!');
 
-          var body = encodeURIComponent(lines.join('\n'));
-          try { window.location.href = 'mailto:fareed@barsys.com?subject=' + subject + '&body=' + body; } catch(e) {}
+          var mailtoHref = 'mailto:fareed@barsys.com?subject=' + subject + '&body=' + encodeURIComponent(lines.join('\n'));
 
-          /* Re-enable in case user navigates back */
-          setTimeout(function() {
+          /* Success (screen + conversion) only after the Sheet confirms the lead was saved. */
+          window.BarsysLead.send('https://script.google.com/macros/s/AKfycbx6sDtD4jJWw_uB4jOklbZuQHqqNGeT_713qSn_7phF_BUGRPZiyJWhmRlXVffxGQBbvw/exec', sheetsPayload).then(function() {
+          /* Analytics: primary conversion event — used by Google Ads, Meta, LinkedIn */
+          window.dataLayer = window.dataLayer || [];
+          window.dataLayer.push({
+            event: 'form_submit_lead',
+            event_type: formData.eventType,
+            guest_count: formData.guestCount,
+            experience_tier: formData.experienceTier,
+            estimated_total: pricing.grandTotal.toFixed(2),
+            currency: 'USD',
+            value: pricing.grandTotal,
+            company: formData.company,
+            frequency: formData.frequency
+          });
+
+            showStep('success');
+          }).catch(function() {
             submitBtn.disabled = false;
             submitBtn.textContent = 'Get My Event Plan';
-          }, 3000);
+            window.dataLayer = window.dataLayer || [];
+            window.dataLayer.push({ event: 'form_submit_failed', form: 'plan-wizard' });
+            showStepError(10, 'We couldn\'t send your request. Please try again, or <a href="' + mailtoHref.replace(/"/g, '&quot;') + '">email it to us instead</a>.');
+          });
         });
       }
 

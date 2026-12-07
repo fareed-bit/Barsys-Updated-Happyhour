@@ -1467,7 +1467,7 @@
 <!-- Scripts — matches index.html -->
 <script src="js/nav.min.js" defer></script>
 <script src="js/accordion.min.js" defer></script>
-<script src="js/main.min.js" defer></script>
+<script defer src="js/lead-submit.js"></script><script src="js/main.min.js" defer></script>
 
 <!-- Private Events Wizard — self-contained, no innerHTML, safe DOM methods only -->
 <script>
@@ -1627,23 +1627,7 @@
         var v = sessionStorage.getItem(k); if (v) payload[k] = v;
       });
 
-      fetch('https://script.google.com/macros/s/AKfycbx6sDtD4jJWw_uB4jOklbZuQHqqNGeT_713qSn_7phF_BUGRPZiyJWhmRlXVffxGQBbvw/exec', {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      }).catch(function () {});
-
-      window.dataLayer = window.dataLayer || [];
-      window.dataLayer.push({
-        event: 'pe_form_submit', event_type: peData.eventType,
-        guest_count: peData.guests, package: peData.pkg,
-        estimated_total: total, currency: 'USD', value: total
-      });
-
-      showStep('success');
-
-      try {
-        var subj  = encodeURIComponent('Private Event Quote — ' + peData.pkg + ' · ' + peData.eventType);
+      var subj  = encodeURIComponent('Private Event Quote — ' + peData.pkg + ' · ' + peData.eventType);
         var lines = [
           'Hi Barsys team,', '',
           'Requesting a quote for a private event:', '',
@@ -1658,10 +1642,27 @@
           'Venue Type: ' + (peData.venue || 'TBD'), '',
           'Looking forward to hearing from you!'
         ].filter(Boolean).join('\n');
-        window.location.href = 'mailto:fareed@barsys.com?subject=' + subj + '&body=' + encodeURIComponent(lines);
-      } catch (e) {}
+      var mailtoHref = 'mailto:fareed@barsys.com?subject=' + subj + '&body=' + encodeURIComponent(lines);
 
-      setTimeout(function () { submitEl.disabled = false; submitEl.textContent = 'Get My Quote →'; }, 3000);
+      /* Success (screen + conversion) only after the Sheet confirms the lead was saved. */
+      window.BarsysLead.send('https://script.google.com/macros/s/AKfycbx6sDtD4jJWw_uB4jOklbZuQHqqNGeT_713qSn_7phF_BUGRPZiyJWhmRlXVffxGQBbvw/exec', payload).then(function () {
+        window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({
+        event: 'pe_form_submit', event_type: peData.eventType,
+        guest_count: peData.guests, package: peData.pkg,
+        estimated_total: total, currency: 'USD', value: total
+      });
+        showStep('success');
+      }).catch(function () {
+        submitEl.disabled = false;
+        submitEl.textContent = 'Get My Quote →';
+        window.dataLayer = window.dataLayer || [];
+        window.dataLayer.push({ event: 'form_submit_failed', form: 'private-events-wizard' });
+        if (errEl) {
+          errEl.innerHTML = 'We couldn\'t send your request. Please try again, or <a href="' + mailtoHref.replace(/"/g, '&quot;') + '">email it to us instead</a>.';
+          errEl.style.display = 'block';
+        }
+      });
     });
   }
 
